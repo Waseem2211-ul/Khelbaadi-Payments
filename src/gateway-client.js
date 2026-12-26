@@ -14,7 +14,7 @@ export function createKaudiClient({ baseUrl, keyId, keySecret, timeoutMs = 5000 
   const auth = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
 
   async function call(method, path, body, headers = {}) {
-    let res;
+    let res, text;
     try {
       res = await fetch(new URL(path, baseUrl), {
         method,
@@ -22,10 +22,10 @@ export function createKaudiClient({ baseUrl, keyId, keySecret, timeoutMs = 5000 
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs),
       });
+      text = await res.text();
     } catch (err) {
       throw new GatewayError(err.name === 'TimeoutError' ? 'TIMEOUT' : 'UNREACHABLE', err.message);
     }
-    const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
     if (!res.ok) throw new GatewayError(data?.error?.code ?? `HTTP_${res.status}`, data?.error?.message, res.status);
@@ -49,7 +49,8 @@ export function createKaudiClient({ baseUrl, keyId, keySecret, timeoutMs = 5000 
  * Use createHmac and timingSafeEqual from node:crypto (already imported above).
  */
 export function verifyWebhookSignature(rawBody, signature, webhookSecret) {
-  throw new Error('verifyWebhookSignature is not written yet');
+  if (!(Buffer.isBuffer(rawBody) || typeof rawBody === 'string')) return false;
+  return matches(rawBody, signature, webhookSecret);
 }
 
 /**
@@ -57,5 +58,13 @@ export function verifyWebhookSignature(rawBody, signature, webhookSecret) {
  * keyed with the key secret. Return true only if it matches. Never throw.
  */
 export function verifyReturnSignature(orderId, paymentId, signature, keySecret) {
-  throw new Error('verifyReturnSignature is not written yet');
+  if (typeof orderId !== 'string' || !orderId || typeof paymentId !== 'string' || !paymentId) return false;
+  return matches(orderId + '|' + paymentId, signature, keySecret);
+}
+
+function matches(bytes, signature, secret) {
+  if (typeof signature !== 'string' || !/^[0-9a-f]{64}$/.test(signature)) return false;
+  if (typeof secret !== 'string' || !secret) return false;
+  const expected = createHmac('sha256', secret).update(bytes).digest();
+  return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
 }
