@@ -1,0 +1,30 @@
+name: Sandbox screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - 'src/**'
+      - 'tools/capture-payments.js'
+      - '.github/workflows/preview.yml'
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run capture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandbox-screens
+          path: docs/screens/*.png
+          if-no-files-found: error
+          retention-days: 7

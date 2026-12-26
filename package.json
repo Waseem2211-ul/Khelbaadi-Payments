@@ -13,6 +13,7 @@
     "gateway": "node gateway/run.js",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
     "scenarios": "node --disable-warning=ExperimentalWarning tools/scenarios.js",
-    "reconcile": "node --disable-warning=ExperimentalWarning tools/reconcile.js"
+    "reconcile": "node --disable-warning=ExperimentalWarning tools/reconcile.js",
+    "capture": "node --disable-warning=ExperimentalWarning tools/capture-payments.js"
   }
 }
