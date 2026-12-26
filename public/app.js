@@ -104,28 +104,31 @@ function startCountdown() {
 els.form.addEventListener('submit', async (event) => {
   event.preventDefault();
   els.holdError.textContent = '';
+  $('hold-btn').disabled = true;
   try {
     const hold = await api('POST', '/api/holds', { slotId: current.slot.slotId, name: els.name.value, phone: els.phone.value });
     current.holdId = hold.holdId;
-    els.heldSummary.textContent = `${describe(current.slot)}.`;
-    els.pay.textContent = `Pay ${formatRupees(hold.amountPaise)} now`;
+    els.heldSummary.textContent = describe(current.slot) + " · " + formatRupees(hold.amountPaise);
+    els.pay.textContent = 'Pay';
     els.heldError.textContent = '';
     showPanel('held');
     startCountdown();
   } catch (err) {
     els.holdError.textContent = err.message;
+  } finally {
+    $('hold-btn').disabled = false;
   }
 });
 
 els.pay.addEventListener('click', async () => {
-  els.pay.disabled = true;
+  els.pay.disabled = els.release.disabled = true;
   els.heldError.textContent = '';
   try {
     const order = await api('POST', `/api/holds/${current.holdId}/checkout`);
-    location.href = order.checkoutUrl; // the Kaudi Pay sandbox page; it sends the customer back to /pay/return
+    location.href = '/checkout/' + encodeURIComponent(order.orderId);
   } catch (err) {
     els.heldError.textContent = err.message;
-    els.pay.disabled = false;
+    els.pay.disabled = els.release.disabled = false;
   }
 });
 
@@ -142,6 +145,12 @@ els.release.addEventListener('click', async () => {
 });
 
 els.cancel.addEventListener('click', () => els.dialog.close());
+els.dialog.addEventListener('cancel', event => {
+  if (current?.holdId || $('hold-btn').disabled) event.preventDefault();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});
 els.dialog.addEventListener('close', () => { if (current) clearInterval(current.timer); });
 els.refresh.addEventListener('click', loadGrid);
 els.pitch.addEventListener('change', loadGrid);

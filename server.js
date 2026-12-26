@@ -16,7 +16,7 @@ const { server } = createApp({ dbPath: process.env.KB_DB || 'khelbaadi-pay.db', 
 server.listen(port, '127.0.0.1', () => console.log(`Khelbaadi shop on http://localhost:${port}`));
 
 if (process.argv.includes('--with-gateway')) {
-  const gw = createGateway({ ...config.gateway, webhookUrl: `http://127.0.0.1:${port}/webhooks/kaudi`, autoDeliver: true });
+  const gw = createGateway({ ...config.gateway, webhookUrl: `http://127.0.0.1:${port}/webhook`, autoDeliver: true });
   const gwPort = Number(new URL(config.gateway.baseUrl).port) || 4010;
   gw.server.listen(gwPort, '127.0.0.1', () => console.log(`Kaudi Pay sandbox (fictional) on http://127.0.0.1:${gwPort}`));
 }

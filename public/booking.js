@@ -1,5 +1,4 @@
 // "Your booking" page: look a booking up by its reference and cancel it (rules P7 and P9).
-// YOUR WORK: finish render(), show() and the cancel form. The page is public/booking.html.
 import { formatHour, formatRupees } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,36 +35,80 @@ function describeSlot(slotId) {
   return `${m[1]}, ${m[2]}, ${formatHour(hh(h))} - ${formatHour(hh(h + 1))}`;
 }
 
-// TODO render(booking): fill b-ref, b-slot, b-amount (formatRupees), b-state ('Confirmed' or
-// 'Cancelled') and b-refund ('None', or the amount and whether it is started or done). Show the
-// cancel form only when booking.canCancel is true; otherwise explain why in b-rule. Then unhide #booking.
-function render(booking) {
-  els.bRule.textContent = 'TODO: show this booking';
+const params = new URLSearchParams(location.search);
+const office = params.get('mode') === 'office';
+let booking, serial = 0;
+if (office) {
+  $('find-title').textContent = 'Office refunds';
+  document.querySelector('.tag').textContent = 'Cancel an eligible booking and refund it in full.';
+  $('office-amount').hidden = false;
+  $('switch').href = '/booking.html';
+  $('switch').textContent = 'Customer view';
+  document.title = 'Office refunds · Khelbaadi Turfs';
+}
+
+function render(b) {
+  booking = b;
+  const cancelled = b.state === 'cancelled';
+  const pending = b.refund?.status === 'requested';
+  els.bRef.textContent = b.ref;
+  els.bSlot.textContent = describeSlot(b.slotId) + ' IST';
+  els.bAmount.textContent = formatRupees(b.amountPaise);
+  els.bState.textContent = cancelled ? 'Cancelled' : 'Confirmed';
+  els.bRefund.textContent = b.refund ? formatRupees(b.refund.amountPaise) +
+    (pending ? ' · Requested' : ' · Processed') : 'None';
+  els.bRule.textContent = cancelled
+    ? (pending ? 'Refund requested. Retry below to check it using the same refund number.'
+      : 'Your slot is free again. The sandbox has processed your full refund.')
+    : b.canCancel ? 'Cancel at least 24 hours before your slot for a full refund.'
+      : 'The slot starts in less than 24 hours or has already started. Cancellation is closed.';
+  els.cancelForm.hidden = !b.canCancel && !pending;
+  els.cancelBtn.textContent = pending ? 'Retry refund' : office ? 'Refund in full' : 'Cancel this booking';
+  $('amount').value = (b.amountPaise / 100).toFixed(2);
+  els.phone.value = '';
   els.booking.hidden = false;
 }
 
-// TODO show(ref): GET /api/bookings/:ref and render it. For 404 show a friendly message in
-// #find-error and hide #booking. Put ?ref=... in the address bar (history.replaceState) so the
-// page can be refreshed or shared.
 async function show(ref) {
-  els.findError.textContent = 'TODO: look up the booking';
+  const thisRequest = ++serial;
+  els.findError.textContent = els.cancelError.textContent = '';
+  els.booking.hidden = true;
+  booking = null;
+  params.set('ref', ref);
+  history.replaceState(null, '', '?' + params);
+  try {
+    const data = await api('GET', '/api/bookings/' + encodeURIComponent(ref));
+    if (thisRequest === serial) render(data);
+  } catch (error) {
+    if (thisRequest === serial) els.findError.textContent = error.code === 'NO_SUCH_BOOKING'
+      ? 'No booking found. Check the reference on your receipt.' : error.message;
+  }
 }
-
-els.findForm.addEventListener('submit', (event) => {
+els.findForm.addEventListener('submit', event => {
   event.preventDefault();
-  show(els.ref.value.trim().toUpperCase());
+  els.ref.value = els.ref.value.trim().toUpperCase();
+  show(els.ref.value);
 });
-
-// TODO the cancel form: ask the customer to confirm, POST /api/bookings/:ref/cancel with
-// { phone }, then render(result.booking). Show errors (wrong phone, too late) in #cancel-error and
-// disable the button while the request runs.
-els.cancelForm.addEventListener('submit', (event) => {
+els.cancelForm.addEventListener('submit', async event => {
   event.preventDefault();
-  els.cancelError.textContent = 'TODO: cancel the booking';
+  if (!booking || els.cancelBtn.disabled) return;
+  const message = booking.state === 'cancelled' ? 'Retry this refund?' :
+    'Cancel ' + booking.ref + ' and return ' + formatRupees(booking.amountPaise) + ' in the sandbox?';
+  if (!window.confirm(message)) return;
+  const version = serial;
+  els.cancelError.textContent = '';
+  els.cancelBtn.disabled = true;
+  try {
+    const path = '/api/bookings/' + encodeURIComponent(booking.ref) + (office ? '/refund' : '/cancel');
+    const body = { phone: els.phone.value };
+    if (office) body.amountPaise = booking.amountPaise;
+    const response = await api('POST', path, body);
+    if (version === serial) render(response.booking);
+  } catch (error) {
+    if (version === serial) els.cancelError.textContent = error.message;
+  } finally { els.cancelBtn.disabled = false; }
 });
-
-const wanted = new URLSearchParams(location.search).get('ref');
-if (wanted) {
-  els.ref.value = wanted;
-  show(wanted);
+if (params.get('ref')) {
+  els.ref.value = params.get('ref').toUpperCase();
+  show(els.ref.value);
 }

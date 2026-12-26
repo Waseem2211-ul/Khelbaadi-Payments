@@ -177,7 +177,7 @@ export async function cancelBooking(ctx, ref, body, office = false) {
     const row = bookingRow(db, ref);
     if (normalisePhone(body?.phone) !== getHold(db, row.hold_id).phone) throw missing();
     if (office || body?.amountPaise !== undefined) {
-      if (!Number.isSafeInteger(body.amountPaise) || body.amountPaise <= 0) {
+      if (!Number.isSafeInteger(body?.amountPaise) || body.amountPaise <= 0) {
         throw new ApiError(400, 'INVALID_INPUT', 'Enter a positive amount in whole paise.');
       }
       if (body.amountPaise > row.amount_paise) {

@@ -1,4 +1,5 @@
 // The HTTP API. The contract is in docs/payments-spec.md (section P9).
+import { abandonCheckout, checkoutPage } from './checkout.js';
 import { ApiError, readJson, readRaw, sendHtml, sendJson } from './http.js';
 import { createHold, getHold, holdView, releaseHold, slotGrid } from './holds.js';
 import { cancelBooking, getBooking, handleReturn, handleWebhook, startCheckout } from './payments.js';
@@ -45,10 +46,20 @@ export function registerRoutes(router) {
     sendHtml(ctx.res, status, html);
   });
 
-  router.post('/webhooks/kaudi', async (ctx) => {
+  router.get('/checkout/:id', checkoutPage);
+  router.post('/checkout/:id/cancel', abandonCheckout);
+
+  async function receive(ctx) {
     const raw = await readRaw(ctx.req);
     const { status, body } = await handleWebhook(ctx, raw, ctx.req.headers);
     sendJson(ctx.res, status, body);
+  }
+  router.post('/webhooks/kaudi', receive);
+  router.post('/webhook', receive);
+
+  router.post('/api/bookings/:ref/refund', async (ctx) => {
+    const result = await cancelBooking(ctx, ctx.params.ref, await readJson(ctx.req), true);
+    sendJson(ctx.res, result.status, result.body);
   });
 
   router.get('/api/bookings/:ref', (ctx) => {

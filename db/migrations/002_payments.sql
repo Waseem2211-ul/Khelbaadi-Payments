@@ -39,3 +39,13 @@ CREATE TABLE webhook_events (
   payment_id TEXT REFERENCES payments(id),
   received_at INTEGER NOT NULL
 ) STRICT;
+
+-- The office can read the payment lifecycle without duplicating checkout status or booking data.
+CREATE VIEW payment_register AS
+  SELECT o.id AS order_id, o.hold_id, b.ref AS booking_ref,
+         p.id AS payment_number, COALESCE(p.amount_paise, o.amount_paise) AS amount_paise,
+         CASE WHEN p.decision = 'failed' THEN 'failed' ELSE o.status END AS status,
+         p.decision, r.status AS refund_status
+  FROM orders o LEFT JOIN payments p ON p.order_id=o.id
+  LEFT JOIN bookings b ON b.payment_id=p.id
+  LEFT JOIN refunds r ON r.payment_id=p.id;
